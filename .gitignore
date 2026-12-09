@@ -1,0 +1,8 @@
+results/*_packets.csv
+results/*.xml
+results/demo_live/
+__pycache__/
+*.pyc
+report/*.aux
+report/*.log
+report/*.out

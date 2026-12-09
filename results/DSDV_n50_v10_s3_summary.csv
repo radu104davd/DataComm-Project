@@ -1,0 +1,2 @@
+protocol,n_nodes,speed,seed,bursty,sim_time_s,warmup_s,effective_tx_s,tx_packets,rx_packets,ctrl_packets,offered_load_pps,offered_load_kbps,wall_time_s
+DSDV,50,10,3,0,200,20,175,3500,953,26486,20,20.48,25.99
