@@ -152,11 +152,11 @@ doc = SimpleDocTemplate(
 styles = getSampleStyleSheet()
 st_title = ParagraphStyle("TitleCustom", parent=styles["Title"], fontSize=20, leading=25, spaceAfter=14, textColor=colors.HexColor("#111827"))
 st_sub = ParagraphStyle("SubCustom", parent=styles["Normal"], fontSize=11.5, leading=15.5, alignment=TA_CENTER, textColor=colors.HexColor("#1F4E79"), spaceAfter=10)
-st_h1 = ParagraphStyle("H1Custom", parent=styles["Heading1"], fontSize=13.5, leading=17, spaceBefore=12, spaceAfter=6, textColor=colors.HexColor("#1F4E79"))
-st_h2 = ParagraphStyle("H2Custom", parent=styles["Heading2"], fontSize=11.2, leading=14.5, spaceBefore=9, spaceAfter=4, textColor=colors.HexColor("#111827"))
-st_body = ParagraphStyle("BodyCustom", parent=styles["Normal"], fontSize=10, leading=14.2, alignment=TA_JUSTIFY, spaceAfter=7, textColor=colors.HexColor("#1F2937"))
-st_bullet = ParagraphStyle("BulletCustom", parent=st_body, leftIndent=14, firstLineIndent=-8, spaceAfter=4)
-st_cap = ParagraphStyle("CapCustom", parent=styles["Normal"], fontSize=8.8, leading=11.5, alignment=TA_CENTER, textColor=colors.HexColor("#4B5563"), spaceBefore=3, spaceAfter=10)
+st_h1 = ParagraphStyle("H1Custom", parent=styles["Heading1"], fontSize=14.5, leading=18.5, spaceBefore=16, spaceAfter=8, textColor=colors.HexColor("#1F4E79"))
+st_h2 = ParagraphStyle("H2Custom", parent=styles["Heading2"], fontSize=12.0, leading=15.5, spaceBefore=12, spaceAfter=6, textColor=colors.HexColor("#111827"))
+st_body = ParagraphStyle("BodyCustom", parent=styles["Normal"], fontSize=11, leading=15.8, alignment=TA_JUSTIFY, spaceAfter=9, textColor=colors.HexColor("#1F2937"))
+st_bullet = ParagraphStyle("BulletCustom", parent=st_body, leftIndent=16, firstLineIndent=-8, spaceAfter=6)
+st_cap = ParagraphStyle("CapCustom", parent=styles["Normal"], fontSize=9.3, leading=12.5, alignment=TA_CENTER, textColor=colors.HexColor("#4B5563"), spaceBefore=4, spaceAfter=14)
 st_code = ParagraphStyle("CodeCustom", parent=styles["Code"], fontSize=8.2, leading=10.5, backColor=colors.HexColor("#F3F4F6"), borderPadding=6, spaceAfter=8)
 
 def add_footer(canvas, doc_obj):
@@ -442,6 +442,7 @@ story.append(Paragraph(
 ))
 
 # --- SECTION 10: REFERENCES AND APPENDICES ---
+story.append(PageBreak())
 story.append(Paragraph("10. References and Appendices", st_h1))
 story.append(Paragraph("10.1 References", st_h2))
 story.append(Paragraph("[1] C. E. Perkins, E. M. Belding-Royer, and S. R. Das, \"Ad hoc On-Demand Distance Vector (AODV) Routing,\" IETF RFC 3561, 2003.", st_bullet))
