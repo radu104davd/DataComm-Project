@@ -51,7 +51,7 @@ tex_content = (
     "\\usepackage{float}\n\n"
     "\\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}\n\n"
     "\\title{\\textbf{Comparative Analysis of MANET Routing Protocols (AODV, OLSR, DSDV) in ns-3 Under Density and Mobility}}\n"
-    "\\author{Bădiceanu Vlad, Stanciu Rareș, David Radu \\\\\n"
+    "\\author{Badiceanu Vlad, Stanciu Rares, David Radu \\\\\n"
     "\\small Course: Data Communications (2026--2027) \\\\\n"
     "\\small Repository: \\url{https://github.com/radu104davd/DataComm-Project}}\n"
     "\\date{December 2026}\n\n"
@@ -94,7 +94,7 @@ tex_content = (
 
 tex_path = REP / "report.tex"
 tex_path.write_text(tex_content, encoding="utf-8")
-print("Generated LaTeX report:", tex_path)
+print("Generated English LaTeX report:", tex_path)
 
 pdf_path = REP / "report.pdf"
 pdflatex = shutil.which("pdflatex")
@@ -119,7 +119,7 @@ else:
 
         ax.text(0.0, 0.98, "Comparative Analysis of MANET Routing Protocols (AODV, OLSR, DSDV)",
                 fontsize=13.5, fontweight="bold", va="top")
-        ax.text(0.0, 0.952, "Course: Data Communications (2026-2027) | Team: Bădiceanu Vlad, Stanciu Rareș, David Radu",
+        ax.text(0.0, 0.952, "Course: Data Communications (2026-2027) | Team: Badiceanu Vlad, Stanciu Rares, David Radu",
                 fontsize=9.5, color="#444444", va="top")
         ax.text(0.0, 0.930, "Repo: https://github.com/radu104davd/DataComm-Project | 75 ns-3 runs (95% CI)",
                 fontsize=9.0, color="#1f4e79", va="top")
@@ -188,4 +188,4 @@ else:
             pdf.savefig(fig)
             plt.close(fig)
 
-    print("Generated PDF report:", pdf_path)
+    print("Generated English PDF report:", pdf_path)
