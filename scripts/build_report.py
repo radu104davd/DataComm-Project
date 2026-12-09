@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import shutil
-import subprocess
 import pandas as pd
 
 from reportlab.lib.pagesizes import A4
@@ -12,7 +10,8 @@ from reportlab.platypus import (
     Image as RLImage, PageBreak, Preformatted
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
+from PIL import Image as PILImage
 
 PROJ = Path.home() / "workspace/DataComm-Project"
 RES = PROJ / "results"
@@ -30,7 +29,6 @@ def fmt_cell(row, col, decimals=2, suffix=""):
         return f"--{suffix}"
     return f"{m:.{decimals}f} ± {c:.{decimals}f}{suffix}"
 
-# 1. Write full LaTeX source (report/report.tex)
 rows_tex = "\n        ".join(
     f"{r['protocol']} & N={int(r['n_nodes'])}, v={int(r['speed'])} m/s & "
     f"{fmt_cell(r, 'pdr_pct', 2, '%')} & {fmt_cell(r, 'delay_mean_ms', 2)} & "
@@ -81,23 +79,19 @@ tex_content = r"""\documentclass[11pt,a4paper]{article}
 
 \section*{2. Abstract}
 \addcontentsline{toc}{section}{2. Abstract}
-This report presents a reproducible experimental evaluation of three core Mobile Ad-Hoc Network (MANET) routing protocols---\textbf{AODV} (reactive), \textbf{OLSR} (proactive with Multipoint Relays), and \textbf{DSDV} (proactive destination-sequenced)---in the \texttt{ns-3} network simulator (\texttt{optimized} profile). Across 75 independent runs (3 protocols $\times$ 5 density/mobility operating points $\times$ 5 RNG seeds) on a $500 \times 500\text{ m}$ square arena using IEEE 802.11g at a fixed $6\text{ Mbps}$ rate, a $100\text{ m}$ radio range, 10 Constant Bit Rate (CBR) UDP flows (128-byte payload, 2 packets/s, offered load $20\text{ pkt/s} = 20.48\text{ kbps}$), and a $20\text{ s}$ warm-up exclusion window, we quantify packet delivery ratio (PDR), mean, median (p50), and 95th-percentile (p95) end-to-end delay, packet jitter, average hop count, and normalized routing load (NRL) with 95\% Student-$t$ confidence intervals. At high static density ($N=100, v=0\text{ m/s}$), OLSR achieves nearly $100\%$ PDR with low delay ($2.51\text{ ms}$ mean), whereas DSDV incurs high NRL overhead ($30.17$) as periodic and triggered updates scale. Under high vehicular mobility ($N=50, v=10\text{ m/s}$), AODV achieves the highest PDR ($60.5\%$) through on-demand route discovery, at the cost of elevated p95 tail delay ($171.96\text{ ms}$).
+This report presents a reproducible experimental evaluation of three core Mobile Ad-Hoc Network (MANET) routing protocols---\textbf{AODV} (reactive), \textbf{OLSR} (proactive with Multipoint Relays), and \textbf{DSDV} (proactive destination-sequenced)---in the \texttt{ns-3} network simulator (\texttt{optimized} profile). Across 75 independent runs (3 protocols $\times$ 5 density/mobility operating points $\times$ 5 RNG seeds) on a $500 \times 500\text{ m}$ square arena using IEEE 802.11g at a fixed $6\text{ Mbps}$ rate, a $100\text{ m}$ radio range, 10 Constant Bit Rate (CBR) UDP flows (128-byte payload, 2 packets/s per flow; offered load $20\text{ pkt/s} = 20.48\text{ kbps}$), and a $20\text{ s}$ warm-up exclusion window, we quantify packet delivery ratio (PDR), mean, median (p50), and 95th-percentile (p95) end-to-end delay, packet jitter, average hop count, and normalized routing load (NRL) with 95\% Student-$t$ confidence intervals. At high static density ($N=100, v=0\text{ m/s}$), OLSR achieves $100.0\%$ PDR with low delay ($2.51\text{ ms}$ mean), whereas DSDV incurs high NRL overhead ($30.17$) as periodic and triggered updates scale. Under high vehicular mobility ($N=50, v=10\text{ m/s}$), AODV achieves the highest PDR ($60.5\%$) through on-demand route discovery, at the cost of elevated p95 tail delay ($171.96\text{ ms}$).
 
 \section{Introduction and Objectives}
-Mobile Ad-Hoc Networks (MANETs) are infrastructure-less wireless networks in which mobile nodes communicate over a shared radio channel and simultaneously act as end hosts and multi-hop routers. Because links form and break dynamically as nodes move or experience channel contention, routing protocols must balance path availability, forwarding latency, and control overhead.
-
-The scope of this project is a controlled simulation study of Project 3 in \texttt{ns-3} over a fixed $500 \times 500\text{ m}$ area. We investigate three specific questions: (1) how node density ($N \in \{25, 50, 100\}$ at $v = 0\text{ m/s}$) affects PDR, latency (mean, p50, p95), and NRL; (2) how node mobility ($v \in \{0, 1, 10\}\text{ m/s}$ at $N = 50$) impacts route stability, hop count, jitter, and delivery reliability; and (3) what trade-offs emerge between reactive and proactive routing paradigms across these regimes.
+Mobile Ad-Hoc Networks (MANETs) are infrastructure-less wireless networks in which nodes communicate over a shared radio channel and simultaneously act as end hosts and multi-hop forwarders. Because there are no fixed access points or wired backhaul links, routing paths must be formed and maintained dynamically across wireless links subject to range limits, mobility, and medium contention. Understanding how reactive and proactive routing protocols behave under varying node densities and speeds is essential for predicting when multi-hop wireless networks deliver reliably and when control overhead or route discovery latency degrades performance.
 
 \section{Technical Background}
-\textbf{AODV} (RFC 3561) is a reactive protocol that discovers routes on demand using Route Request (RREQ) flooding and Route Reply (RREP) unicasts, maintaining freshness with destination sequence numbers and signaling link failures via Route Error (RERR) messages. \textbf{OLSR} (RFC 3626) is a proactive link-state protocol that exchanges periodic \texttt{HELLO} and Topology Control (TC) messages and reduces flooding redundancy by selecting Multipoint Relays (MPRs). \textbf{DSDV} is a proactive distance-vector protocol using monotonically increasing destination sequence numbers and periodic plus triggered updates to maintain loop-free routing tables. All experiments run over IEEE 802.11g Ad-Hoc mode at a fixed $6\text{ Mbps}$ OFDM rate with connectionless CBR UDP traffic.
+\textbf{AODV} (RFC 3561) discovers routes reactively on demand via RREQ floods and RREP replies, using sequence numbers for freshness and RERR messages upon link failure. \textbf{OLSR} (RFC 3626) maintains routes proactively via periodic \texttt{HELLO} and Topology Control (TC) messages, using Multipoint Relays (MPRs) to reduce redundant forwarding of TC packets. \textbf{DSDV} is a proactive distance-vector protocol using monotonically increasing destination sequence numbers and periodic/triggered updates to avoid routing loops. Traffic runs over IEEE 802.11g Ad-Hoc at a fixed $6\text{ Mbps}$ rate with connectionless CBR UDP flows.
 
 \section{System Design and Implementation}
-The testbed runs on WSL Ubuntu with \texttt{ns-3} (\texttt{optimized} build) and separates execution, telemetry, statistical aggregation, plotting, and report generation into modular scripts (`ns3/manet-project3.cc`, `scripts/run_matrix.py`, `scripts/analyze_and_plot.py`, `scripts/make_arch_diagram.py`, `scripts/reproduce.sh`, `scripts/demo_live.sh`, and `scripts/build_report.py`). During implementation, we resolved an AODV loopback ICMP Destination Unreachable loop on isolated nodes by routing self-addressed loopback packets directly to local delivery, ensuring deterministic completion across all 75 runs.
+The testbed runs on WSL Ubuntu using \texttt{ns-3} (\texttt{optimized} build) with modular scripts for simulation (\texttt{ns3/manet-project3.cc}), parallel batch execution (\texttt{scripts/run\_matrix.py}), statistical aggregation and plotting (\texttt{scripts/analyze\_and\_plot.py}, \texttt{scripts/make\_arch\_diagram.py}), reproduction/demo (\texttt{scripts/reproduce.sh}, \texttt{scripts/demo\_live.sh}), and report generation (\texttt{scripts/build\_report.py}). We resolved an AODV loopback ICMP Destination Unreachable loop on isolated nodes by routing self-addressed loopback packets directly to local delivery so all 75 runs finish cleanly.
 
 \section{Experimental Setup and Methodology}
-Each simulation runs for $200\text{ s}$ on a $500 \times 500\text{ m}$ area ($A = 250\,000\text{ m}^2$), discarding the first $20\text{ s}$ ($10\%$) as warm-up and evaluating $180\text{ s}$ of steady-state operation. With radio range $r = 100\text{ m}$, average neighbor density is $\rho = \frac{n \cdot \pi \cdot r^2}{A}$, corresponding to $\approx 3.14$ neighbors/node at $N=25$ (sparse), $\approx 6.28$ at $N=50$ (medium), and $\approx 12.57$ at $N=100$ (dense).
-
-The core matrix comprises 75 runs: 3 protocols (AODV, OLSR, DSDV) $\times$ 5 points ($\{25, 50, 100\}$ nodes at $0\text{ m/s}$, plus $\{1, 10\}\text{ m/s}$ at $50$ nodes) $\times$ 5 RNG seeds. Traffic consists of 10 CBR UDP flows (128 B payload, 2 pkt/s per flow, ports $9000\dots 9009$), yielding an aggregate offered load of $20\text{ pkt/s}$ ($20.48\text{ kbps}$ payload) and $\approx 3\,600$ steady-state TX packets per run ($18\,000$ samples per matrix point). Control packets are counted post-warm-up on IPv4 UDP ports 654 (AODV), 698 (OLSR), and 269 (DSDV).
+Each simulation runs for $200\text{ s}$ on a $500 \times 500\text{ m}$ arena ($A = 250\,000\text{ m}^2$), discarding the first $20\text{ s}$ ($10\%$) as warm-up and analyzing $180\text{ s}$ of steady-state operation. With radio range $r = 100\text{ m}$, average neighbor density $\rho = \frac{n \cdot \pi \cdot r^2}{A}$ corresponds to $\approx 3.14$ neighbors/node at $N=25$ (sparse), $\approx 6.28$ at $N=50$ (medium), and $\approx 12.57$ at $N=100$ (dense). The core matrix crosses 3 protocols $\times$ 5 points ($\{25, 50, 100\}$ nodes at $0\text{ m/s}$; $\{1, 10\}\text{ m/s}$ at $50$ nodes) $\times$ 5 seeds = 75 runs, with 10 CBR UDP flows (128 B, 2 pkt/s, ports $9000\dots 9009$; offered load $20\text{ pkt/s} = 20.48\text{ kbps}$, $\approx 3\,600$ TX packets/run). KPIs are PDR (\%), delay (ms; mean, p50, p95), jitter (ms), NRL (CTRL/RX on UDP ports 654/698/269), and average hop count, reported as 5-seed means with 95\% Student-$t$ confidence intervals.
 
 \section{Results and Discussion}
 \begin{table}[htbp]
@@ -115,15 +109,15 @@ Protocol & Scenario & PDR & Mean Delay (ms) & p50 Delay (ms) & p95 Delay (ms) & 
 \end{table}
 
 \section{Conclusions and Limitations}
-All project objectives and the 75-run core matrix were completed. OLSR performs best in dense static topologies ($N=100$, $\sim 100\%$ PDR, $2.51\text{ ms}$ mean delay), DSDV incurs the highest NRL in dense and mobile topologies, and AODV preserves the highest PDR under high mobility ($10\text{ m/s}$, $60.5\%$) at the cost of higher p95 tail delay ($171.96\text{ ms}$). Limitations include fixed $6\text{ Mbps}$ rate, deterministic $100\text{ m}$ range without fading, and 5 seeds per point.
+OLSR excels in dense static networks ($N=100$, $100.0\%$ PDR, $2.51\text{ ms}$ mean delay), DSDV incurs high NRL overhead in dense and mobile topologies ($30.17$ at $N=100$; $32.00$ at $10\text{ m/s}$), and AODV maintains the highest PDR under high mobility ($10\text{ m/s}$, $60.5\%$) at the cost of higher p95 tail delay ($171.96\text{ ms}$). Limitations include a fixed $6\text{ Mbps}$ rate, a deterministic $100\text{ m}$ range model without fading, and 5 seeds per operating point.
 
 \section{Individual Contributions and AI Declaration}
 \begin{itemize}
-    \item \textbf{Badiceanu Vlad:} Implemented and debugged \texttt{ns3/manet-project3.cc} (including the AODV loopback ICMP fix), executed the 75-run simulation matrix, and built the statistical plotting and report pipeline.
+    \item \textbf{Badiceanu Vlad:} Implemented and debugged \texttt{ns3/manet-project3.cc} (including the AODV loopback ICMP fix), ran the 75-run simulation matrix, and built the statistical plotting and report pipeline.
     \item \textbf{Stanciu Rares:} Verified KPI definitions (PDR, p50/p95 latency, jitter, NRL, hop count), analyzed density/mobility trade-offs, and contributed to report drafting.
     \item \textbf{David Radu:} Managed the GitHub repository structure, verified single-command reproducibility scripts and documentation, and supported result validation.
 \end{itemize}
-\textbf{AI Assistance Declaration:} In accordance with course rules, we declare that AI coding/writing assistance was used for scripting boilerplate, debugging support, and LaTeX/formatting refinement; all team members have reviewed, understood, and can explain every line of code, configuration, and result submitted.
+\textbf{AI Assistance Declaration:} In accordance with course rules, we declare that AI assistance was used for scripting boilerplate, debugging support, and text/LaTeX formatting refinement; all team members have reviewed, understood, and can explain every line of code, configuration, and result submitted.
 
 \section{References and Appendices}
 \begin{enumerate}
@@ -140,7 +134,6 @@ All project objectives and the 75-run core matrix were completed. OLSR performs 
 tex_path = REP / "report.tex"
 tex_path.write_text(tex_content, encoding="utf-8")
 
-# 2. Build clean, publication-grade multi-page PDF via ReportLab (Cover + 9 content pages + References/Appendix)
 pdf_path = REP / "report.pdf"
 if pdf_path.exists():
     pdf_path.unlink()
@@ -158,7 +151,7 @@ doc = SimpleDocTemplate(
 
 styles = getSampleStyleSheet()
 st_title = ParagraphStyle("TitleCustom", parent=styles["Title"], fontSize=20, leading=25, spaceAfter=14, textColor=colors.HexColor("#111827"))
-st_sub = ParagraphStyle("SubCustom", parent=styles["Normal"], fontSize=12, leading=16, alignment=TA_CENTER, textColor=colors.HexColor("#1F4E79"), spaceAfter=10)
+st_sub = ParagraphStyle("SubCustom", parent=styles["Normal"], fontSize=11.5, leading=15.5, alignment=TA_CENTER, textColor=colors.HexColor("#1F4E79"), spaceAfter=10)
 st_h1 = ParagraphStyle("H1Custom", parent=styles["Heading1"], fontSize=13.5, leading=17, spaceBefore=12, spaceAfter=6, textColor=colors.HexColor("#1F4E79"))
 st_h2 = ParagraphStyle("H2Custom", parent=styles["Heading2"], fontSize=11.2, leading=14.5, spaceBefore=9, spaceAfter=4, textColor=colors.HexColor("#111827"))
 st_body = ParagraphStyle("BodyCustom", parent=styles["Normal"], fontSize=10, leading=14.2, alignment=TA_JUSTIFY, spaceAfter=7, textColor=colors.HexColor("#1F2937"))
@@ -176,9 +169,8 @@ def add_footer(canvas, doc_obj):
         canvas.drawRightString(A4[0] - 2.0*cm, 1.25*cm, f"Page {page_num}")
     canvas.restoreState()
 
-def add_fig(fname, caption, w_cm=16.4):
+def add_fig(fname, caption, w_cm=16.2):
     fpath = PLT / fname
-    from PIL import Image as PILImage
     with PILImage.open(fpath) as im:
         iw, ih = im.size
     h_cm = w_cm * (ih / float(iw))
@@ -229,7 +221,7 @@ story.append(Paragraph(
     "<b>AODV</b> (reactive), <b>OLSR</b> (proactive with Multipoint Relays), and <b>DSDV</b> (proactive destination-sequenced)—in the "
     "<b>ns-3</b> discrete-event network simulator (<i>optimized</i> profile). Across 75 independent runs (3 protocols × 5 density/mobility "
     "operating points × 5 RNG seeds) on a 500 m × 500 m square arena using IEEE 802.11g at a fixed 6 Mbps rate, a 100 m radio range, "
-    "10 Constant Bit Rate (CBR) UDP flows (128-byte payload, 2 packets/s per flow; total offered load 20 pkt/s or 20.48 kbps), and a 20 s "
+    "10 Constant Bit Rate (CBR) UDP flows (128-byte payload, 2 packets/s per flow; offered load 20 pkt/s or 20.48 kbps), and a 20 s "
     "warm-up exclusion window, we quantify packet delivery ratio (PDR), mean, median (p50), and 95th-percentile (p95) end-to-end delay, "
     "packet jitter, average hop count, and normalized routing load (NRL) with 95% Student-<i>t</i> confidence intervals. At high static density "
     "(N = 100, v = 0 m/s), OLSR achieves 100.0% PDR with low delay (2.51 ms mean), whereas DSDV incurs high NRL overhead (30.17) as periodic "
@@ -242,47 +234,50 @@ story.append(Paragraph(
 story.append(Paragraph("3. Introduction and Objectives", st_h1))
 story.append(Paragraph(
     "Mobile Ad-Hoc Networks (MANETs) are self-configuring, infrastructure-less wireless networks in which nodes communicate over a shared "
-    "radio medium and simultaneously act as end hosts and multi-hop packet forwarders. Unlike cellular or wired enterprise networks, MANETs "
-    "operate without fixed base stations, centralized controllers, or pre-provisioned backhaul links. Node mobility, propagation range limits, "
-    "and MAC-layer contention cause neighbor sets and multi-hop paths to change continuously. Selecting an appropriate routing protocol is "
-    "therefore critical: excessive control broadcasts consume scarce wireless airtime and trigger collisions, while stale routing entries "
-    "cause packet drops or prolonged queueing delays.",
+    "radio channel and simultaneously act as end hosts and multi-hop forwarders. Unlike cellular or wired enterprise networks, MANETs "
+    "operate without fixed base stations, centralized controllers, or pre-provisioned backhaul links. Because every node can move and shares "
+    "the same wireless spectrum, link availability changes over time: nodes can drift outside radio range, obstacles or contention can cause "
+    "packet losses, and multi-hop paths can break mid-flow. Choosing a routing protocol is therefore a systems trade-off between keeping "
+    "routes ready ahead of traffic versus spending airtime and latency discovering or updating routes when topologies shift.",
     st_body
 ))
 story.append(Paragraph(
     "The scope of this project is a controlled, reproducible simulation evaluation of Project 3 in <b>ns-3</b> over a fixed 500 m × 500 m "
-    "topology using IEEE 802.11g (6 Mbps, 100 m range) and 10 CBR UDP flows. Specifically, this study investigates three concrete questions:",
+    "arena using IEEE 802.11g (6 Mbps, 100 m range) and 10 CBR UDP flows. We chose synthetic CBR UDP traffic rather than a public trace "
+    "or TCP so that routing drops, route-acquisition delays, and control overhead are measured directly without TCP congestion-window "
+    "throttling or external dataset quirks. Our study addresses three core questions: (1) how node density (N ∈ {25, 50, 100} at v = 0 m/s) "
+    "shapes connectivity, PDR, delay percentiles (mean, p50, p95), and NRL; (2) how node mobility (v ∈ {0, 1, 10} m/s at N = 50) affects "
+    "link lifetimes, hop counts, jitter, and delivery reliability; and (3) why reactive and proactive protocols reverse their relative "
+    "advantages between dense static and high-mobility regimes.",
     st_body
 ))
-story.append(Paragraph("• <b>Density Impact (v = 0 m/s):</b> How does scaling node count from sparse (N = 25) to medium (N = 50) and dense (N = 100) regimes affect PDR, mean/p50/p95 delay, and control overhead (NRL) for AODV, OLSR, and DSDV?", st_bullet))
-story.append(Paragraph("• <b>Mobility Impact (N = 50):</b> How does increasing node speed from static (0 m/s) to pedestrian (1 m/s) and vehicular (10 m/s) regimes affect route stability, hop count, inter-packet jitter, and packet delivery reliability?", st_bullet))
-story.append(Paragraph("• <b>Protocol Trade-Offs and Experimental Validity:</b> What fundamental trade-offs emerge between delivery reliability, tail latency, and control overhead, and how do simulation edge cases (such as network partitions and loopback ICMP handling) affect measurement accuracy?", st_bullet))
 
 # --- SECTION 4: TECHNICAL BACKGROUND ---
 story.append(Paragraph("4. Technical Background", st_h1))
 story.append(Paragraph(
-    "MANET routing protocols fall into two primary paradigms: reactive (on-demand) and proactive (table-driven). "
-    "<b>Ad-hoc On-Demand Distance Vector (AODV, RFC 3561)</b> establishes routes only when a source node has data packets to transmit and lacks "
-    "a valid route. The source floods a Route Request (RREQ) across the network; either the destination or an intermediate node possessing a "
-    "sufficiently fresh route (verified via destination sequence numbers) returns a unicast Route Reply (RREP). When an active link breaks, "
-    "upstream nodes propagate Route Error (RERR) notifications so affected sources can initiate route rediscovery. While AODV avoids periodic "
-    "routing advertisements in idle regions, route acquisition introduces queueing delay and RREQ flood bursts during frequent topology changes.",
+    "<b>Ad-hoc On-Demand Distance Vector (AODV, RFC 3561)</b> is a reactive routing protocol: nodes do not maintain full-network topology "
+    "tables continuously, but instead discover paths only when a flow has data to send and lacks an active route. The source broadcasts a "
+    "Route Request (RREQ), and either the destination or an intermediate node with a sufficiently fresh route (tracked via destination "
+    "sequence numbers) returns a unicast Route Reply (RREP). When a next-hop link breaks, upstream nodes send Route Error (RERR) messages "
+    "to invalidate broken routes. This avoids background control traffic when links are idle, but any packet arriving before route setup "
+    "completes must wait in a queue, increasing tail latency during route discovery or frequent link breaks.",
     st_body
 ))
 story.append(Paragraph(
-    "<b>Optimized Link State Routing (OLSR, RFC 3626)</b> is a proactive link-state protocol designed to minimize flooding overhead in dense "
-    "wireless networks. Nodes periodically exchange <i>HELLO</i> messages to detect one-hop neighbors and two-hop neighborhood topology, and "
-    "disseminate Topology Control (TC) messages to compute shortest paths. Rather than having every node retransmit broadcast TC messages, "
-    "each node selects a minimal subset of one-hop neighbors as <b>Multipoint Relays (MPRs)</b> covering all two-hop neighbors. Only MPR "
-    "selectors forward TC traffic, curbing control overhead while maintaining immediately available routes.",
+    "<b>Optimized Link State Routing (OLSR, RFC 3626)</b> is a proactive link-state protocol that keeps routes precomputed so data packets "
+    "can be forwarded immediately upon arrival. Nodes periodically send <i>HELLO</i> messages to discover one-hop neighbors and two-hop "
+    "reachability, and broadcast Topology Control (TC) messages to share link states. To prevent every node from rebroadcasting every TC "
+    "packet, each node selects a subset of one-hop neighbors as <b>Multipoint Relays (MPRs)</b> covering all two-hop neighbors; only MPR "
+    "selectors forward TC updates. This lowers control overhead compared to naive link-state flooding, though proactive tables can lag "
+    "behind rapid movement if topology changes faster than periodic updates.",
     st_body
 ))
 story.append(Paragraph(
-    "<b>Destination-Sequenced Distance-Vector (DSDV)</b> is a proactive table-driven protocol based on the distributed Bellman-Ford algorithm, "
-    "augmented with monotonically increasing destination sequence numbers to guarantee loop freedom. Each node advertises its routing table "
-    "periodically and issues triggered incremental updates whenever significant path or metric changes occur. At the link and physical layers, "
-    "<b>IEEE 802.11g</b> operates in ad-hoc mode using OFDM modulation at a fixed 6 Mbps rate with CSMA/CA channel access, while connectionless "
-    "CBR UDP flows expose routing drops and queueing delays directly without TCP congestion control masking network behavior.",
+    "<b>Destination-Sequenced Distance-Vector (DSDV)</b> is a proactive distance-vector protocol where each node maintains a routing table "
+    "listing next hop, hop count, and destination sequence number for every reachable destination. Sequence numbers generated by the "
+    "destination prevent routing loops and ensure newer routes replace older ones; nodes send both periodic full/incremental advertisements "
+    "and triggered updates on topology changes. At the physical and MAC layers, <b>IEEE 802.11g</b> uses OFDM at a fixed 6 Mbps rate in "
+    "ad-hoc mode with CSMA/CA channel contention, meaning extra control packets directly compete with data frames for airtime.",
     st_body
 ))
 
@@ -290,53 +285,65 @@ story.append(Paragraph(
 story.append(Paragraph("5. System Design and Implementation", st_h1))
 story.append(Paragraph(
     "We built a modular simulation, telemetry, and statistical analysis pipeline in <b>DataComm-Project</b> running on WSL Ubuntu with "
-    "<b>ns-3</b> compiled in <i>optimized</i> mode. All components are decoupled into standalone scripts so that raw simulations, post-processing, "
-    "visualization, and report generation are fully automated and reproducible from a single command.",
+    "<b>ns-3</b> compiled in <i>optimized</i> mode. All components share one simulated discrete-event clock—never mixing simulated time "
+    "with wall-clock timers—and separate simulation execution, CSV telemetry, statistical aggregation, plotting, and report generation so "
+    "every figure and table is produced programmatically from simulation logs.",
     st_body
 ))
-story.extend(add_fig("fig0_architecture.png", "Figure 1: End-to-end ns-3 simulation, telemetry extraction, statistical aggregation, and reporting architecture.", w_cm=16.2))
-story.append(Paragraph("• <b>Simulation Core (ns3/manet-project3.cc):</b> Configures the 500 m × 500 m topology, IEEE 802.11g PHY/MAC, mobility model, selected routing protocol (AODV, OLSR, or DSDV), IPv4 addressing, and 10 CBR UDP flows on destination ports 9000–9009. Custom hooks record per-packet TX/RX timestamps and hop counts after the warm-up window and count IPv4 control packets on routing UDP ports 654 (AODV), 698 (OLSR), and 269 (DSDV).", st_bullet))
-story.append(Paragraph("• <b>Parallel Batch Runner (scripts/run_matrix.py):</b> Executes the 75-run experiment matrix across 10 parallel worker processes using longest-processing-time (LPT) scheduling (running 100-node cases first) and checkpointing, completing the entire matrix in ~3.8 minutes.", st_bullet))
-story.append(Paragraph("• <b>Statistical Analyzer & Plotter (scripts/analyze_and_plot.py):</b> Parses per-packet CSV logs, computes per-run KPIs, aggregates 5-seed means and 95% Student-<i>t</i> confidence intervals, and exports high-resolution 300 DPI figures.", st_bullet))
-story.append(Paragraph("• <b>Reproducibility & Reporting (scripts/reproduce.sh, scripts/demo_live.sh, scripts/build_report.py):</b> Provides a one-command full reproduction workflow, a fast (<30 s) live demo across all three protocols, and automated PDF report generation.", st_bullet))
+story.extend(add_fig("fig0_architecture.png", "Figure 1: End-to-end ns-3 simulation, telemetry extraction, statistical aggregation, and reporting architecture.", w_cm=16.0))
 story.append(Paragraph(
-    "<b>Critical Bug Fix Implemented:</b> During initial validation of sparse and partitioned topologies, packets expiring in AODV queues could "
-    "trigger local ICMP Destination Unreachable messages addressed to the node itself that looped repeatedly on the loopback interface at a "
-    "constant simulation timestamp. Our team patched the forwarding path so self-addressed loopback packets are delivered locally without "
-    "re-entering routing, eliminating simulation stalls across all 75 runs.",
+    "The pipeline consists of <b>ns3/manet-project3.cc</b> (which sets up the 500 m × 500 m area, IEEE 802.11g 6 Mbps PHY/MAC with "
+    "100 m range, mobility model, AODV/OLSR/DSDV routing stack, IPv4 addressing, 10 CBR UDP flows on ports 9000–9009, post-warm-up "
+    "per-packet TX/RX and hop logging, and IPv4 control packet counting on UDP ports 654 for AODV, 698 for OLSR, and 269 for DSDV), "
+    "<b>scripts/run_matrix.py</b> (which runs the 75 simulations across 10 parallel workers using longest-processing-time ordering and "
+    "checkpointing in ~3.8 minutes), <b>scripts/analyze_and_plot.py</b> and <b>scripts/make_arch_diagram.py</b> (which compute means, "
+    "percentiles, and 95% Student-<i>t</i> confidence intervals and render the plots), and <b>scripts/reproduce.sh</b>, <b>scripts/demo_live.sh</b>, "
+    "and <b>scripts/build_report.py</b> (which automate full reproduction, a fast live demo, and report building).",
+    st_body
+))
+story.append(Paragraph(
+    "<b>Why We Fixed the AODV Loopback ICMP Bug:</b> In sparse or partitioned topologies, packets queued in AODV can expire and trigger "
+    "an ICMP Destination Unreachable response addressed to the node's own local IP address. Without explicit local loopback handling, "
+    "re-injecting that packet into local forwarding caused a zero-time/stalled loop on the loopback interface that hung execution. "
+    "Delivering self-addressed loopback packets directly to local reception eliminated the stall across all 75 runs without altering "
+    "wireless routing behavior.",
     st_body
 ))
 
 # --- SECTION 6: EXPERIMENTAL SETUP AND METHODOLOGY ---
 story.append(Paragraph("6. Experimental Setup and Methodology", st_h1))
 story.append(Paragraph(
-    "To ensure a fair like-for-like comparison, all three protocols are evaluated on identical node placements, mobility trajectories, traffic "
-    "schedules, simulation durations, and RNG seeds using a single simulated discrete-event clock in <b>ns-3</b>.",
+    "Every protocol is evaluated under identical topologies, mobility seeds, traffic schedules, and run durations so differences stem from "
+    "routing behavior rather than unequal test conditions. Each run simulates <b>200 s</b> on a fixed <b>500 m × 500 m</b> square arena "
+    "(A = 250,000 m²), discarding the first <b>20 s</b> (10%) as warm-up so initial neighbor discovery and route setup settle before "
+    "measuring 180 s of steady-state operation. With radio range r = 100 m (πr² ≈ 31,416 m²), average neighbor density ρ = (n · π · r²) / A "
+    "equals <b>≈ 3.14 neighbors/node at N = 25</b> (sparse), <b>≈ 6.28 at N = 50</b> (medium), and <b>≈ 12.57 at N = 100</b> (dense).",
     st_body
 ))
-story.append(Paragraph("• <b>Arena & Warm-Up Rule:</b> Fixed 500 m × 500 m area (A = 250,000 m²), 200 s simulated duration, with the first 20 s (10%) discarded as warm-up so initial neighbor discovery and table stabilization do not bias steady-state measurements (180 s effective measurement window).", st_bullet))
-story.append(Paragraph("• <b>Radio & Density Definition:</b> IEEE 802.11g Ad-Hoc mode, fixed ErpOfdmRate6Mbps, RangePropagationLossModel with MaxRange = 100 m (πr² ≈ 31,416 m²). Average neighbor density ρ = (n · π · r²) / A equals ≈ 3.14 neighbors/node at N = 25 (sparse), ≈ 6.28 at N = 50 (medium), and ≈ 12.57 at N = 100 (dense).", st_bullet))
-story.append(Paragraph("• <b>Mobility Models:</b> ConstantPositionMobilityModel for static scenarios (v = 0 m/s) and RandomWaypointMobilityModel with 2 s pause time for v = 1 m/s (pedestrian) and v = 10 m/s (vehicular), instantiated prior to routing so trajectories remain identical across protocols for a given seed.", st_bullet))
-story.append(Paragraph("• <b>Traffic & Sanity Numbers:</b> 10 CBR UDP flows sending 128-byte payloads at 2 packets/s per flow (ports 9000–9009), corresponding to an aggregate offered load of <b>20 packets/s (20.48 kbps payload)</b> and <b>~3,600 steady-state TX packets per run</b> (~18,000 TX samples per 5-seed matrix point).", st_bullet))
-story.append(Paragraph("• <b>Core Experiment Matrix:</b> 3 protocols (AODV, OLSR, DSDV) × 5 operating points (N ∈ {25, 50, 100} at 0 m/s; v ∈ {1, 10} m/s at N = 50) × 5 independent RNG seeds = <b>75 runs</b>.", st_bullet))
-
-story.append(Paragraph("6.1 Key Performance Indicator (KPI) Definitions", st_h2))
-story.append(Paragraph("• <b>Packet Delivery Ratio (PDR, %):</b> Percentage of steady-state transmitted data packets successfully received at their destinations: PDR = 100 × (RX / TX).", st_bullet))
-story.append(Paragraph("• <b>End-to-End Delay (ms; Mean, p50, p95):</b> One-way packet transit time from application TX to RX (delay_ms = (t_rx − t_tx) × 1000), summarized by sample mean, median (p50), and 95th percentile (p95).", st_bullet))
-story.append(Paragraph("• <b>Packet Jitter (ms):</b> Mean absolute delay difference between consecutive received packets within each flow: Jitter = mean(|delay_{k+1} − delay_k|).", st_bullet))
-story.append(Paragraph("• <b>Normalized Routing Load (NRL, ratio):</b> Total steady-state routing control packets transmitted divided by total data packets delivered: NRL = CTRL / RX.", st_bullet))
-story.append(Paragraph("• <b>Average Hop Count (hops):</b> Mean number of wireless hops traversed per received packet, computed from IPv4 TTL decrements.", st_bullet))
 story.append(Paragraph(
-    "For every protocol–scenario pair across n = 5 seeds, we report the sample mean and two-sided 95% Student-<i>t</i> confidence interval "
-    "CI_95 = t_{0.975, 4} · (s / √5), where t_{0.975, 4} ≈ 2.776 and s is the sample standard deviation.",
+    "Static scenarios (v = 0 m/s) use ConstantPositionMobilityModel, while mobile scenarios (N = 50, v ∈ {1, 10} m/s) use "
+    "RandomWaypointMobilityModel with a 2 s pause time, installed before routing so movement trajectories match across protocols per seed. "
+    "Ten CBR UDP flows send 128-byte payloads at 2 packets/s per flow (ports 9000–9009), giving an offered load of <b>20 pkt/s "
+    "(20.48 kbps payload)</b> and <b>~3,600 steady-state TX packets per run</b> (~18,000 TX samples per 5-seed point). The core matrix "
+    "contains <b>75 runs</b> (3 protocols × 5 points × 5 seeds), and partitioned seeds at N = 25 are kept rather than dropped so sparse "
+    "connectivity is honestly represented.",
+    st_body
+))
+story.append(Paragraph(
+    "<b>KPI Definitions and Confidence Intervals:</b> Post-warm-up <b>PDR (%)</b> = 100 × (RX / TX) measures delivery reliability; "
+    "<b>end-to-end delay (ms)</b> = (t_rx − t_tx) × 1000 is summarized by sample mean, median (<b>p50</b>), and 95th percentile (<b>p95</b>) "
+    "across delivered packets; <b>jitter (ms)</b> is the mean absolute change in delay between consecutive received packets per flow; "
+    "<b>Normalized Routing Load (NRL)</b> = CTRL / RX measures routing control packets transmitted per delivered data packet; and "
+    "<b>average hop count</b> is the mean wireless hop count per delivered packet from IPv4 TTL. Across n = 5 seeds, we report sample "
+    "mean and two-sided 95% Student-<i>t</i> confidence intervals (df = 4, t_{0.975, 4} ≈ 2.776).",
     st_body
 ))
 
 # --- SECTION 7: RESULTS AND DISCUSSION ---
 story.append(Paragraph("7. Results and Discussion", st_h1))
 story.append(Paragraph(
-    "Table 1 summarizes the aggregated steady-state results (mean ± 95% CI across 5 seeds) for all 15 protocol–scenario combinations in the "
-    "75-run core matrix, including both p50 and p95 latency percentiles alongside sanity parameters.",
+    "Table 1 presents the aggregated steady-state results (mean ± 95% CI across 5 seeds) across all 15 protocol–scenario combinations "
+    "in the 75-run core matrix, including p50 and p95 latency percentiles alongside sanity numbers.",
     st_body
 ))
 
@@ -373,75 +380,62 @@ res_tbl.setStyle(TableStyle([
 story.append(res_tbl)
 story.append(Paragraph("Table 1: Aggregated results across 5 seeds (Mean ± 95% Student-t CI; offered load 20 pkt/s = 20.48 kbps, 180 s steady state, ~3,600 TX samples/run).", st_cap))
 
-story.append(Paragraph("7.1 Effect of Node Density (Static, v = 0 m/s)", st_h2))
+story.append(Paragraph("7.1 Why Density Shapes Delivery and Overhead (Static, v = 0 m/s)", st_h2))
 story.append(Paragraph(
-    "As shown in Figure 2 and Figure 3, node density is the dominant factor governing connectivity in a 500 m × 500 m area with a 100 m radio "
-    "range. At sparse density (N = 25, ≈ 3.14 neighbors/node), random node placements frequently leave source–destination pairs disconnected "
-    "or separated by fragile multi-hop bridges. All three protocols yield an identical mean PDR of 22.0% with wide 95% confidence intervals "
-    "(±22.36%), confirming that topological partitioning rather than routing logic limits delivery in sparse networks (all 5 seeds were retained "
-    "per experimental guidelines).",
+    "At low density (N = 25, ≈ 3.14 neighbors/node), nodes are spread across 500 m × 500 m with a 100 m range, so random placements "
+    "often leave flows without a connected multi-hop path. All three protocols average 22.0% PDR with wide 95% confidence intervals "
+    "(±22.36%) because topology connectivity—not routing table mechanics—caps delivery when paths do not exist. When density rises to "
+    "N = 50 (≈ 6.28 neighbors/node), multi-hop reachability improves and PDR jumps to 83.5% (AODV), 84.0% (OLSR), and 80.5% (DSDV).",
     st_body
 ))
 story.append(Paragraph(
-    "At medium density (N = 50, ≈ 6.28 neighbors/node), multi-hop paths form reliably and PDR increases sharply to 83.5% (AODV), 84.0% (OLSR), "
-    "and 80.5% (DSDV). At high density (N = 100, ≈ 12.57 neighbors/node), <b>OLSR</b> reaches <b>100.0% PDR</b> with a mean delay of 2.51 ms "
-    "and moderate NRL (4.45), because MPR selection suppresses redundant topology broadcasts. In contrast, <b>DSDV</b> exhibits a spike in "
-    "routing overhead (NRL = 30.17) at N = 100 as periodic and triggered distance-vector updates propagate across dense neighbor tables, while "
-    "AODV achieves 93.2% PDR with moderate NRL (12.32).",
+    "At high density (N = 100, ≈ 12.57 neighbors/node), <b>OLSR</b> reaches <b>100.0% PDR</b> with low mean delay (2.51 ms) and low "
+    "NRL (4.45) because MPR selection prunes redundant TC retransmissions while keeping routes precomputed. Conversely, <b>DSDV</b> "
+    "jumps to NRL = 30.17 at N = 100 because periodic and triggered updates propagate across larger neighbor sets, increasing control "
+    "packets per delivered packet even when routes are available.",
     st_body
 ))
-story.extend(add_fig("fig1_pdr_density_mobility.png", "Figure 2: Packet Delivery Ratio (PDR) across all density and mobility scenarios (5-seed mean and 95% CI).", w_cm=16.0))
-story.extend(add_fig("fig2_delay_mean.png", "Figure 3: Mean end-to-end packet delay across density and mobility scenarios (5-seed mean).", w_cm=16.0))
+story.extend(add_fig("fig1_pdr_density_mobility.png", "Figure 2: Packet Delivery Ratio (PDR) across all density and mobility scenarios (5-seed mean and 95% CI).", w_cm=15.8))
+story.extend(add_fig("fig2_delay_mean.png", "Figure 3: Mean end-to-end packet delay across density and mobility scenarios (5-seed mean).", w_cm=15.8))
 
-story.append(Paragraph("7.2 Effect of Node Mobility (N = 50, v in {0, 1, 10} m/s)", st_h2))
+story.append(Paragraph("7.2 Why Mobility Reverses Protocol Strengths and Increases Tail Delay (N = 50)", st_h2))
 story.append(Paragraph(
-    "Figures 4, 5, 6, and 7 examine latency tails (p95), control overhead (NRL), hop counts, packet jitter, and empirical delay distributions "
-    "under mobility. At pedestrian speed (v = 1 m/s), topology changes occur gradually: AODV (86.2% PDR, 10.31 ms mean delay) slightly "
-    "outperforms OLSR (78.7% PDR, 4.56 ms) and DSDV (70.6% PDR, 36.39 ms). At high vehicular speed (v = 10 m/s), link lifetimes shorten "
-    "dramatically and proactive routing tables become stale between periodic update intervals, causing OLSR and DSDV PDR to drop to 25.7% and "
-    "24.4%, respectively.",
+    "At pedestrian speed (v = 1 m/s), topology shifts gradually and all three protocols stay close to their static N = 50 performance "
+    "(86.2% PDR for AODV, 78.7% for OLSR, 70.6% for DSDV). At vehicular speed (v = 10 m/s), links break rapidly before periodic "
+    "proactive updates converge across multi-hop paths, causing proactive PDR to drop to 25.7% (OLSR) and 24.4% (DSDV). <b>AODV</b> "
+    "achieves the highest PDR (<b>60.5%</b>) at 10 m/s because reactive RREQ/RREP discovery finds fresh paths on demand for active flows.",
     st_body
 ))
 story.append(Paragraph(
-    "By contrast, reactive <b>AODV</b> maintains <b>60.5% PDR</b> at 10 m/s because it discovers fresh routes on demand when active links break. "
-    "However, this resilience incurs a clear latency trade-off: packets buffered while awaiting RREQ/RREP route rediscovery push AODV's mean "
-    "delay to 77.47 ms and p95 tail delay to 171.96 ms, as reflected in the rightward upper-tail shift of the vehicular ECDF in Figure 7. "
-    "Meanwhile, average hop counts decrease at 10 m/s (from ~5.3–5.8 hops static down to ~1.6–2.9 hops) because long multi-hop paths break "
-    "before packets traverse them, leaving shorter 1–3 hop paths to dominate delivered packets. All 75 core runs completed cleanly with zero "
-    "incomplete experiments.",
+    "However, AODV's on-demand discovery explains its higher delay tail at 10 m/s: packets buffered while a new route is discovered wait "
+    "longer, pushing mean delay to 77.47 ms and p95 delay to 171.96 ms, and shifting the upper tail of the vehicular ECDF in Figure 7 "
+    "to the right. Meanwhile, average hop count drops at 10 m/s (~1.6–2.9 hops vs. ~5.3–5.8 hops static) because long multi-hop routes "
+    "break before completion, so delivered packets mostly travel over shorter surviving paths. All 75 core runs completed cleanly.",
     st_body
 ))
-story.extend(add_fig("fig3_delay_p95.png", "Figure 4: 95th percentile (p95) end-to-end packet delay across scenarios (5-seed mean).", w_cm=16.0))
-story.extend(add_fig("fig4_nrl_overhead.png", "Figure 5: Normalized Routing Load (NRL) across density and mobility scenarios (5-seed mean).", w_cm=16.0))
-story.extend(add_fig("fig5_hops_jitter.png", "Figure 6: Average hop count and mean packet jitter across scenarios (5-seed mean).", w_cm=16.0))
-story.extend(add_fig("fig6_delay_cdf.png", "Figure 7: Empirical CDF of packet delay for N = 50 (static 0 m/s vs. vehicular 10 m/s).", w_cm=16.0))
+story.extend(add_fig("fig3_delay_p95.png", "Figure 4: 95th percentile (p95) end-to-end packet delay across scenarios (5-seed mean).", w_cm=15.8))
+story.extend(add_fig("fig4_nrl_overhead.png", "Figure 5: Normalized Routing Load (NRL) across density and mobility scenarios (5-seed mean).", w_cm=15.8))
+story.extend(add_fig("fig5_hops_jitter.png", "Figure 6: Average hop count and mean packet jitter across scenarios (5-seed mean).", w_cm=15.8))
+story.extend(add_fig("fig6_delay_cdf.png", "Figure 7: Empirical CDF of packet delay for N = 50 (static 0 m/s vs. vehicular 10 m/s).", w_cm=15.8))
 
 # --- SECTION 8: CONCLUSIONS AND LIMITATIONS ---
 story.append(Paragraph("8. Conclusions and Limitations", st_h1))
 story.append(Paragraph(
-    "All project objectives were achieved: we built a deterministic, single-clock <b>ns-3</b> testbed comparing AODV, OLSR, and DSDV across "
-    "all 75 required core runs, validated telemetry against warm-up and loopback edge cases, computed 5-seed means with 95% confidence "
-    "intervals and p50/p95 latency percentiles, and automated plot and report generation.",
-    st_body
-))
-story.append(Paragraph("• <b>Key Finding 1 (Dense Static Networks):</b> At N = 100 (v = 0 m/s), proactive <b>OLSR</b> achieves 100.0% PDR and 2.51 ms mean delay while keeping NRL low (4.45) via MPR flooding reduction.", st_bullet))
-story.append(Paragraph("• <b>Key Finding 2 (High Mobility Resilience vs. Tail Latency):</b> At v = 10 m/s (N = 50), reactive <b>AODV</b> delivers 60.5% of packets (more than double OLSR's 25.7% and DSDV's 24.4%), but route-discovery buffering elevates p95 delay to 171.96 ms.", st_bullet))
-story.append(Paragraph("• <b>Key Finding 3 (Control Overhead Scaling):</b> <b>DSDV</b> incurs substantial routing overhead (NRL = 30.17 at N = 100 static and 32.00 at 10 m/s) due to periodic and triggered distance-vector broadcasts.", st_bullet))
-story.append(Paragraph(
-    "<b>Limitations and Future Work:</b> The simulation uses a fixed 6 Mbps rate, an idealized 100 m range propagation loss model without "
-    "multi-path fading or obstacles, and 5 RNG seeds per point. Realistic extensions include evaluating stochastic shadowing/fading channels, "
-    "measuring energy per delivered packet with <i>WifiRadioEnergyModel</i>, testing bursty traffic workloads (10 Hz bursts), and tuning OLSR "
-    "HELLO/TC intervals for high-speed mobility.",
+    "All objectives and all 75 core runs were completed. In dense static networks (N = 100), OLSR provides the best balance of 100.0% "
+    "PDR, low delay (2.51 ms), and low NRL (4.45) via MPR flooding control; DSDV incurs high NRL in dense and mobile runs (30.17 at "
+    "N = 100; 32.00 at 10 m/s); and AODV delivers the highest PDR under high mobility (60.5% at 10 m/s) at the cost of higher p95 tail "
+    "delay (171.96 ms). Key limitations are the fixed 6 Mbps rate, deterministic 100 m range without fading, and 5 seeds per point; "
+    "future work includes fading models, bursty traffic, and parameter tuning.",
     st_body
 ))
 
 # --- SECTION 9: INDIVIDUAL CONTRIBUTIONS & AI DECLARATION ---
 story.append(Paragraph("9. Individual Contributions and AI Declaration", st_h1))
-story.append(Paragraph("• <b>Badiceanu Vlad:</b> Implemented and debugged the ns-3 simulation scenario (ns3/manet-project3.cc), resolved the AODV loopback ICMP stall, executed the 75-run simulation matrix, and built the statistical plotting and report pipeline.", st_bullet))
-story.append(Paragraph("• <b>Stanciu Rares:</b> Verified KPI calculations (PDR, mean/p50/p95 latency, jitter, NRL, hop count), analyzed density and mobility trade-offs across protocols, and contributed to technical report writing.", st_bullet))
-story.append(Paragraph("• <b>David Radu:</b> Managed GitHub repository organization and version control, verified single-command reproducibility scripts and README instructions, and supported result validation and presentation preparation.", st_bullet))
+story.append(Paragraph("• <b>Badiceanu Vlad:</b> Implemented and debugged ns3/manet-project3.cc (including the AODV loopback ICMP fix), ran the 75-run matrix, and built the statistical plotting and report pipeline.", st_bullet))
+story.append(Paragraph("• <b>Stanciu Rares:</b> Verified KPI definitions (PDR, p50/p95 latency, jitter, NRL, hop count), analyzed density/mobility trade-offs, and contributed to report drafting.", st_bullet))
+story.append(Paragraph("• <b>David Radu:</b> Managed the GitHub repository structure, verified single-command reproducibility scripts and documentation, and supported result validation.", st_bullet))
 story.append(Paragraph(
-    "<b>AI Assistance Declaration:</b> In accordance with course guidelines, we declare that AI assistance was used for scripting boilerplate, "
+    "<b>AI Assistance Declaration:</b> In accordance with course rules, we declare that AI assistance was used for scripting boilerplate, "
     "debugging support, and text/LaTeX formatting refinement. Every team member has reviewed, understood, and can explain every line of code, "
     "configuration parameter, and experimental result submitted in this repository and report.",
     st_body
@@ -450,19 +444,13 @@ story.append(Paragraph(
 # --- SECTION 10: REFERENCES AND APPENDICES ---
 story.append(Paragraph("10. References and Appendices", st_h1))
 story.append(Paragraph("10.1 References", st_h2))
-story.append(Paragraph("[1] C. E. Perkins, E. M. Belding-Royer, and S. R. Das, \"Ad hoc On-Demand Distance Vector (AODV) Routing,\" IETF RFC 3561, July 2003.", st_bullet))
-story.append(Paragraph("[2] T. Clausen and P. Jacquet, \"Optimized Link State Routing Protocol (OLSR),\" IETF RFC 3626, October 2003.", st_bullet))
-story.append(Paragraph("[3] C. E. Perkins and P. Bhagwat, \"Highly Dynamic Destination-Sequenced Distance-Vector Routing (DSDV) for Mobile Computers,\" ACM SIGCOMM Computer Communication Review, vol. 24, no. 4, pp. 234–244, 1994.", st_bullet))
+story.append(Paragraph("[1] C. E. Perkins, E. M. Belding-Royer, and S. R. Das, \"Ad hoc On-Demand Distance Vector (AODV) Routing,\" IETF RFC 3561, 2003.", st_bullet))
+story.append(Paragraph("[2] T. Clausen and P. Jacquet, \"Optimized Link State Routing Protocol (OLSR),\" IETF RFC 3626, 2003.", st_bullet))
+story.append(Paragraph("[3] C. E. Perkins and P. Bhagwat, \"Highly Dynamic Destination-Sequenced Distance-Vector Routing (DSDV) for Mobile Computers,\" ACM SIGCOMM, 1994.", st_bullet))
 story.append(Paragraph("[4] ns-3 Network Simulator Project, \"ns-3 Model Library & Reference Manual,\" https://www.nsnam.org/documentation/.", st_bullet))
-story.append(Paragraph("[5] IEEE Computer Society, \"IEEE Std 802.11g-2003: Further Higher Data Rate Extension in the 2.4 GHz Band,\" 2003.", st_bullet))
+story.append(Paragraph("[5] IEEE Computer Society, \"IEEE Std 802.11g-2003: Wireless LAN MAC and PHY Specifications,\" 2003.", st_bullet))
 
-story.append(Paragraph("10.2 Appendix A: Key Simulation Configurations and Reproduction Commands", st_h2))
-story.append(Paragraph(
-    "Core parameters: 500 m × 500 m arena, 200 s duration (first 20 s excluded as warm-up), IEEE 802.11g Ad-Hoc (ErpOfdmRate6Mbps, "
-    "RangePropagationLossModel MaxRange = 100 m), 10 CBR UDP flows (128 B payload, 2 pkt/s, destination ports 9000–9009), RandomWaypointMobilityModel "
-    "(2 s pause) for mobile runs, and 5 RNG seeds per operating point.",
-    st_body
-))
+story.append(Paragraph("10.2 Appendix A: Key Configurations and Reproduction Commands", st_h2))
 story.append(Preformatted(
     "cd ~/workspace/DataComm-Project\n"
     "./scripts/reproduce.sh          # Builds ns-3 scenario, runs 75 simulations, plots & report\n"
@@ -471,12 +459,5 @@ story.append(Preformatted(
     st_code
 ))
 
-story.append(Paragraph("10.3 Appendix B: Repository Artifacts and Sample Summary Output", st_h2))
-story.append(Paragraph(
-    "All aggregated metrics are saved in results/summary_ci95.csv and results/all_runs_metrics.csv, high-resolution figures are stored in "
-    "plots/fig0_architecture.png through plots/fig6_delay_cdf.png, and the source report is maintained in report/report.tex and report/report.pdf.",
-    st_body
-))
-
 doc.build(story, onFirstPage=add_footer, onLaterPages=add_footer)
-print("Generated final English ReportLab PDF:", pdf_path)
+print("Generated Q&A-ready English report PDF:", pdf_path)
