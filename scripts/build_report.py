@@ -12,6 +12,15 @@ from reportlab.platypus import (
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
 from PIL import Image as PILImage
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfbase.pdfmetrics import registerFontFamily
+
+pdfmetrics.registerFont(TTFont("DejaVuSans", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
+pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"))
+pdfmetrics.registerFont(TTFont("DejaVuSans-Oblique", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf"))
+pdfmetrics.registerFont(TTFont("DejaVuSans-BoldOblique", "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf"))
+registerFontFamily("DejaVuSans", normal="DejaVuSans", bold="DejaVuSans-Bold", italic="DejaVuSans-Oblique", boldItalic="DejaVuSans-BoldOblique")
 
 PROJ = Path.home() / "workspace/DataComm-Project"
 RES = PROJ / "results"
@@ -68,7 +77,7 @@ tex_content = r"""\documentclass[11pt,a4paper]{article}
     \vspace{2.0cm}
     \begin{tabular}{rl}
         \textbf{Project:} & Project 3 --- MANET/IoT Routing in \texttt{ns-3} \\
-        \textbf{Students:} & Badiceanu Vlad, Stanciu Rares, David Radu \\
+        \textbf{Students:} & Bădiceanu Vlad-Ştefan, David Radu-Mihai, Stanciu Rareş-Horia \\
         \textbf{Course:} & Data Communications (2026--2027) \\
         \textbf{Submission Date:} & December 2026 \\
         \textbf{GitHub Repository:} & \url{https://github.com/radu104davd/DataComm-Project} \\
@@ -113,9 +122,9 @@ OLSR excels in dense static networks ($N=100$, $100.0\%$ PDR, $2.51\text{ ms}$ m
 
 \section{Individual Contributions and AI Declaration}
 \begin{itemize}
-    \item \textbf{Badiceanu Vlad:} Implemented and debugged \texttt{ns3/manet-project3.cc} (including the AODV loopback ICMP fix), ran the 75-run simulation matrix, and built the statistical plotting and report pipeline.
-    \item \textbf{Stanciu Rares:} Verified KPI definitions (PDR, p50/p95 latency, jitter, NRL, hop count), analyzed density/mobility trade-offs, and contributed to report drafting.
-    \item \textbf{David Radu:} Managed the GitHub repository structure, verified single-command reproducibility scripts and documentation, and supported result validation.
+    \item \textbf{David Radu-Mihai:} Implemented and debugged \texttt{ns3/manet-project3.cc} (including the AODV loopback ICMP fix), ran the 75-run simulation matrix, and built the statistical plotting and report pipeline.
+    \item \textbf{Bădiceanu Vlad-Ştefan:} Managed the GitHub repository structure, verified single-command reproducibility scripts and documentation, and supported result validation.
+    \item \textbf{Stanciu Rareş-Horia:} Verified KPI definitions (PDR, p50/p95 latency, jitter, NRL, hop count), analyzed density/mobility trade-offs, and contributed to report drafting.
 \end{itemize}
 \textbf{AI Assistance Declaration:} In accordance with course rules, we declare that AI assistance was used for scripting boilerplate, debugging support, and text/LaTeX formatting refinement; all team members have reviewed, understood, and can explain every line of code, configuration, and result submitted.
 
@@ -146,24 +155,24 @@ doc = SimpleDocTemplate(
     topMargin=2.0*cm,
     bottomMargin=2.0*cm,
     title="Comparative Analysis of MANET Routing Protocols (AODV, OLSR, DSDV) in ns-3",
-    author="Badiceanu Vlad, Stanciu Rares, David Radu",
+    author="Bădiceanu Vlad-Ştefan, David Radu-Mihai, Stanciu Rareş-Horia",
 )
 
 styles = getSampleStyleSheet()
-st_title = ParagraphStyle("TitleCustom", parent=styles["Title"], fontSize=20, leading=25, spaceAfter=14, textColor=colors.HexColor("#111827"))
-st_sub = ParagraphStyle("SubCustom", parent=styles["Normal"], fontSize=11.5, leading=15.5, alignment=TA_CENTER, textColor=colors.HexColor("#1F4E79"), spaceAfter=10)
-st_h1 = ParagraphStyle("H1Custom", parent=styles["Heading1"], fontSize=14.5, leading=18.5, spaceBefore=16, spaceAfter=8, textColor=colors.HexColor("#1F4E79"))
-st_h2 = ParagraphStyle("H2Custom", parent=styles["Heading2"], fontSize=12.0, leading=15.5, spaceBefore=12, spaceAfter=6, textColor=colors.HexColor("#111827"))
-st_body = ParagraphStyle("BodyCustom", parent=styles["Normal"], fontSize=11, leading=15.8, alignment=TA_JUSTIFY, spaceAfter=9, textColor=colors.HexColor("#1F2937"))
+st_title = ParagraphStyle("TitleCustom", parent=styles["Title"], fontName="DejaVuSans-Bold", fontSize=20, leading=25, spaceAfter=14, textColor=colors.HexColor("#111827"))
+st_sub = ParagraphStyle("SubCustom", parent=styles["Normal"], fontName="DejaVuSans", fontSize=11.5, leading=15.5, alignment=TA_CENTER, textColor=colors.HexColor("#1F4E79"), spaceAfter=10)
+st_h1 = ParagraphStyle("H1Custom", parent=styles["Heading1"], fontName="DejaVuSans-Bold", fontSize=14.5, leading=18.5, spaceBefore=16, spaceAfter=8, textColor=colors.HexColor("#1F4E79"))
+st_h2 = ParagraphStyle("H2Custom", parent=styles["Heading2"], fontName="DejaVuSans-Bold", fontSize=12.0, leading=15.5, spaceBefore=12, spaceAfter=6, textColor=colors.HexColor("#111827"))
+st_body = ParagraphStyle("BodyCustom", parent=styles["Normal"], fontName="DejaVuSans", fontSize=11, leading=15.8, alignment=TA_JUSTIFY, spaceAfter=9, textColor=colors.HexColor("#1F2937"))
 st_bullet = ParagraphStyle("BulletCustom", parent=st_body, leftIndent=16, firstLineIndent=-8, spaceAfter=6)
-st_cap = ParagraphStyle("CapCustom", parent=styles["Normal"], fontSize=9.3, leading=12.5, alignment=TA_CENTER, textColor=colors.HexColor("#4B5563"), spaceBefore=4, spaceAfter=14)
+st_cap = ParagraphStyle("CapCustom", parent=styles["Normal"], fontName="DejaVuSans", fontSize=9.3, leading=12.5, alignment=TA_CENTER, textColor=colors.HexColor("#4B5563"), spaceBefore=4, spaceAfter=14)
 st_code = ParagraphStyle("CodeCustom", parent=styles["Code"], fontSize=8.2, leading=10.5, backColor=colors.HexColor("#F3F4F6"), borderPadding=6, spaceAfter=8)
 
 def add_footer(canvas, doc_obj):
     canvas.saveState()
     page_num = canvas.getPageNumber()
     if page_num > 1:
-        canvas.setFont("Helvetica", 8.5)
+        canvas.setFont("DejaVuSans", 8.5)
         canvas.setFillColor(colors.HexColor("#6B7280"))
         canvas.drawString(2.0*cm, 1.25*cm, "Data Communications (2026–2027) — Project 3: MANET Routing (AODV, OLSR, DSDV)")
         canvas.drawRightString(A4[0] - 2.0*cm, 1.25*cm, f"Page {page_num}")
@@ -190,15 +199,15 @@ story.append(Spacer(1, 2.0*cm))
 
 meta_data = [
     ["Project:", "Project 3 — MANET/IoT Routing in ns-3 (AODV vs. OLSR vs. DSDV)"],
-    ["Students:", "Badiceanu Vlad, Stanciu Rares, David Radu"],
+    ["Students:", "Bădiceanu Vlad-Ştefan, David Radu-Mihai, Stanciu Rareş-Horia"],
     ["Course:", "Data Communications (2026–2027)"],
     ["Submission Date:", "December 2026"],
     ["GitHub Repository:", "https://github.com/radu104davd/DataComm-Project"],
 ]
 meta_tbl = Table(meta_data, colWidths=[4.2*cm, 12.2*cm])
 meta_tbl.setStyle(TableStyle([
-    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-    ("FONTNAME", (1, 0), (1, -1), "Helvetica"),
+    ("FONTNAME", (0, 0), (0, -1), "DejaVuSans-Bold"),
+    ("FONTNAME", (1, 0), (1, -1), "DejaVuSans"),
     ("FONTSIZE", (0, 0), (-1, -1), 10),
     ("TEXTCOLOR", (0, 0), (0, -1), colors.HexColor("#1F4E79")),
     ("TEXTCOLOR", (1, 0), (1, -1), colors.HexColor("#111827")),
@@ -363,8 +372,8 @@ res_tbl = Table(tbl_rows, colWidths=[1.5*cm, 2.3*cm, 2.3*cm, 2.35*cm, 2.25*cm, 2
 res_tbl.setStyle(TableStyle([
     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F4E79")),
     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-    ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+    ("FONTNAME", (0, 0), (-1, 0), "DejaVuSans-Bold"),
+    ("FONTNAME", (0, 1), (-1, -1), "DejaVuSans"),
     ("FONTSIZE", (0, 0), (-1, -1), 7.4),
     ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
     ("ALIGN", (0, 0), (1, -1), "LEFT"),
@@ -430,9 +439,9 @@ story.append(Paragraph(
 
 # --- SECTION 9: INDIVIDUAL CONTRIBUTIONS & AI DECLARATION ---
 story.append(Paragraph("9. Individual Contributions and AI Declaration", st_h1))
-story.append(Paragraph("• <b>Badiceanu Vlad:</b> Implemented and debugged ns3/manet-project3.cc (including the AODV loopback ICMP fix), ran the 75-run matrix, and built the statistical plotting and report pipeline.", st_bullet))
-story.append(Paragraph("• <b>Stanciu Rares:</b> Verified KPI definitions (PDR, p50/p95 latency, jitter, NRL, hop count), analyzed density/mobility trade-offs, and contributed to report drafting.", st_bullet))
-story.append(Paragraph("• <b>David Radu:</b> Managed the GitHub repository structure, verified single-command reproducibility scripts and documentation, and supported result validation.", st_bullet))
+story.append(Paragraph("• <b>David Radu-Mihai:</b> Implemented and debugged ns3/manet-project3.cc (including the AODV loopback ICMP fix), ran the 75-run matrix, and built the statistical plotting and report pipeline.", st_bullet))
+story.append(Paragraph("• <b>Bădiceanu Vlad-Ştefan:</b> Managed the GitHub repository structure, verified single-command reproducibility scripts and documentation, and supported result validation.", st_bullet))
+story.append(Paragraph("• <b>Stanciu Rareş-Horia:</b> Verified KPI definitions (PDR, p50/p95 latency, jitter, NRL, hop count), analyzed density/mobility trade-offs, and contributed to report drafting.", st_bullet))
 story.append(Paragraph(
     "<b>AI Assistance Declaration:</b> In accordance with course rules, we declare that AI assistance was used for scripting boilerplate, "
     "debugging support, and text/LaTeX formatting refinement. Every team member has reviewed, understood, and can explain every line of code, "
