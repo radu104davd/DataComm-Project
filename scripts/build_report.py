@@ -217,16 +217,14 @@ story.append(PageBreak())
 # --- SECTION 2: ABSTRACT ---
 story.append(Paragraph("2. Abstract", st_h1))
 story.append(Paragraph(
-    "This report presents a reproducible experimental evaluation of three core Mobile Ad-Hoc Network (MANET) routing protocols—"
-    "<b>AODV</b> (reactive), <b>OLSR</b> (proactive with Multipoint Relays), and <b>DSDV</b> (proactive destination-sequenced)—in the "
-    "<b>ns-3</b> discrete-event network simulator (<i>optimized</i> profile). Across 75 independent runs (3 protocols × 5 density/mobility "
-    "operating points × 5 RNG seeds) on a 500 m × 500 m square arena using IEEE 802.11g at a fixed 6 Mbps rate, a 100 m radio range, "
-    "10 Constant Bit Rate (CBR) UDP flows (128-byte payload, 2 packets/s per flow; offered load 20 pkt/s or 20.48 kbps), and a 20 s "
-    "warm-up exclusion window, we quantify packet delivery ratio (PDR), mean, median (p50), and 95th-percentile (p95) end-to-end delay, "
-    "packet jitter, average hop count, and normalized routing load (NRL) with 95% Student-<i>t</i> confidence intervals. At high static density "
-    "(N = 100, v = 0 m/s), OLSR achieves 100.0% PDR with low delay (2.51 ms mean), whereas DSDV incurs high NRL overhead (30.17) as periodic "
-    "and triggered updates scale. Under high vehicular mobility (N = 50, v = 10 m/s), AODV preserves the highest PDR (60.5%) via on-demand "
-    "route discovery, at the cost of elevated p95 tail delay (171.96 ms) when packets buffer during route setup.",
+    "This report presents a reproducible evaluation of three Mobile Ad-Hoc Network (MANET) routing protocols—<b>AODV</b> (reactive), "
+    "<b>OLSR</b> (proactive with Multipoint Relays), and <b>DSDV</b> (proactive destination-sequenced)—in <b>ns-3</b> (<i>optimized</i> profile). "
+    "Across 75 independent runs (3 protocols × 5 density/mobility points × 5 RNG seeds) on a 500 m × 500 m arena using IEEE 802.11g at "
+    "6 Mbps, a 100 m radio range, 10 CBR UDP flows (128 B payload, 2 pkt/s per flow; total offered load 20 pkt/s = 20.48 kbps), and a 20 s "
+    "warm-up exclusion window, we evaluate packet delivery ratio (PDR), mean, median (p50), and 95th-percentile (p95) delay, jitter, hop "
+    "count, and normalized routing load (NRL) with 95% Student-<i>t</i> confidence intervals. At high static density (N = 100, v = 0 m/s), "
+    "OLSR achieves 100.0% PDR with 2.51 ms mean delay, whereas DSDV incurs high NRL overhead (30.17). Under high mobility (N = 50, "
+    "v = 10 m/s), AODV achieves the highest PDR (60.5%) via on-demand discovery, at the cost of higher p95 tail delay (171.96 ms).",
     st_body
 ))
 
@@ -316,7 +314,7 @@ story.append(Paragraph(
     "Every protocol is evaluated under identical topologies, mobility seeds, traffic schedules, and run durations so differences stem from "
     "routing behavior rather than unequal test conditions. Each run simulates <b>200 s</b> on a fixed <b>500 m × 500 m</b> square arena "
     "(A = 250,000 m²), discarding the first <b>20 s</b> (10%) as warm-up so initial neighbor discovery and route setup settle before "
-    "measuring 180 s of steady-state operation. With radio range r = 100 m (πr² ≈ 31,416 m²), average neighbor density ρ = (n · π · r²) / A "
+    "measuring 180 s of steady-state operation. With radio range r = 100 m (πr² ≈ 31,416 m²), average neighbor density (rho = n * pi * r^2 / A) "
     "equals <b>≈ 3.14 neighbors/node at N = 25</b> (sparse), <b>≈ 6.28 at N = 50</b> (medium), and <b>≈ 12.57 at N = 100</b> (dense).",
     st_body
 ))
@@ -419,6 +417,7 @@ story.extend(add_fig("fig5_hops_jitter.png", "Figure 6: Average hop count and me
 story.extend(add_fig("fig6_delay_cdf.png", "Figure 7: Empirical CDF of packet delay for N = 50 (static 0 m/s vs. vehicular 10 m/s).", w_cm=15.8))
 
 # --- SECTION 8: CONCLUSIONS AND LIMITATIONS ---
+story.append(PageBreak())
 story.append(Paragraph("8. Conclusions and Limitations", st_h1))
 story.append(Paragraph(
     "All objectives and all 75 core runs were completed. In dense static networks (N = 100), OLSR provides the best balance of 100.0% "
